@@ -12,36 +12,64 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Gestiona el estado reactivo de clientes y pedidos, aislando la lógica de negocio de la UI.
+ * Gestiona el estado reactivo de clientes, productos, pedidos y notificaciones de progreso.
  */
 class PizzeriaViewModel : ViewModel() {
 
-    // Estados internos mutables y propiedades inmutables expuestas a la vista
+    // Colecciones reactivas expuestas a la UI como LiveData inmutable
     private val _clientes = MutableLiveData<List<Cliente>>(emptyList())
     val clientes: LiveData<List<Cliente>> = _clientes
 
     private val _pedidos = MutableLiveData<List<Pedido>>(emptyList())
     val pedidos: LiveData<List<Pedido>> = _pedidos
 
-    private val _mensajeEstado = MutableLiveData<String>("")
+    private val _productos = MutableLiveData<List<Pizza>>(emptyList())
+    val productos: LiveData<List<Pizza>> = _productos
+
+    // Estados para notificaciones de progreso y retroalimentación del formulario
+    private val _isLoading = MutableLiveData(false)
+    val isLoading: LiveData<Boolean> = _isLoading
+
+    private val _mensajeProgreso = MutableLiveData("")
+    val mensajeProgreso: LiveData<String> = _mensajeProgreso
+
+    private val _mensajeEstado = MutableLiveData("")
     val mensajeEstado: LiveData<String> = _mensajeEstado
 
     private var contadorId = 1001
 
-    // Producto base del catálogo para la generación de pedidos
-    private val pizzaPepperoni = Pizza(
-        nombrePizza = "Pepperoni",
-        precioUnitario = 8990,
-        recetaPizza = mapOf("Masa" to 1, "Queso Mozzarella" to 1, "Salsa Tomates" to 1, "Pepperoni" to 1)
+    // Catálogo base de productos del dominio
+    private val catalogoInicial = listOf(
+        Pizza(
+            nombrePizza = "Pepperoni",
+            precioUnitario = 8990,
+            recetaPizza = mapOf("Masa" to 1, "Queso Mozzarella" to 1, "Salsa Tomates" to 1, "Pepperoni" to 1)
+        ),
+        Pizza(
+            nombrePizza = "Margarita",
+            precioUnitario = 7490,
+            recetaPizza = mapOf("Masa" to 1, "Queso Mozzarella" to 1, "Salsa Tomates" to 1, "Albahaca" to 1)
+        ),
+        Pizza(
+            nombrePizza = "Cuatro Quesos",
+            precioUnitario = 9490,
+            recetaPizza = mapOf("Masa" to 1, "Queso Mozzarella" to 1, "Parmesano" to 1, "Gorgonzola" to 1)
+        )
     )
 
     init {
         cargarDatosIniciales()
     }
 
-    // Precarga un registro inicial de forma asíncrona al instanciar el ViewModel
+    /**
+     * Simula la carga inicial desde el módulo :data activando el indicador de progreso.
+     */
     private fun cargarDatosIniciales() {
         viewModelScope.launch {
+            _isLoading.value = true
+            _mensajeProgreso.value = "Cargando datos iniciales..."
+            delay(1200)
+
             val clienteInicial = Cliente(
                 nombre = "Rainiero Morroni",
                 telefono = Validaciones.formatearTelefono("912345678"),
@@ -52,17 +80,34 @@ class PizzeriaViewModel : ViewModel() {
             val pedidoInicial = Pedido(
                 idPedido = (contadorId++).toString(),
                 cliente = clienteInicial,
-                tipoPizza = pizzaPepperoni,
+                tipoPizza = catalogoInicial.first(),
                 cantidadPizzas = 2
             )
+
+            _productos.value = catalogoInicial
             _clientes.value = listOf(clienteInicial)
             _pedidos.value = listOf(pedidoInicial)
+
+            _isLoading.value = false
+            _mensajeProgreso.value = ""
         }
     }
 
     /**
-     * Valida las entradas del formulario y registra un nuevo pedido.
-     * Si el RUT ya existe en memoria, reutiliza el cliente para evitar duplicidades.
+     * Permite recalcular o refrescar el resumen mostrando la notificación de progreso contextual.
+     */
+    fun generarResumenActualizado() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _mensajeProgreso.value = "Generando resumen del sistema..."
+            delay(1000)
+            _isLoading.value = false
+            _mensajeProgreso.value = ""
+        }
+    }
+
+    /**
+     * Valida los datos del formulario mediante :utils y registra un pedido evitando clientes duplicados.
      */
     fun registrarNuevoPedido(
         nombre: String,
@@ -73,7 +118,6 @@ class PizzeriaViewModel : ViewModel() {
     ) {
         val cantidad = cantidadTexto.toIntOrNull() ?: 0
 
-        // Validación de reglas de negocio delegada al módulo :utils
         if (nombre.isBlank()) {
             _mensajeEstado.value = "Error: Ingresa el nombre del cliente."
             return
@@ -95,12 +139,12 @@ class PizzeriaViewModel : ViewModel() {
             return
         }
 
-        // Procesamiento asíncrono en el scope del ViewModel para no bloquear el hilo principal
+        // Procesamiento asíncrono con notificación de progreso activa
         viewModelScope.launch {
-            _mensajeEstado.value = "Procesando pedido..."
-            delay(300)
+            _isLoading.value = true
+            _mensajeProgreso.value = "Procesando pedido..."
+            delay(1000)
 
-            // Normalización y búsqueda de cliente existente por RUT
             val rutNormalizado = Validaciones.normalizarRut(rut)
             val clienteExistente = _clientes.value
                 .orEmpty()
@@ -114,7 +158,6 @@ class PizzeriaViewModel : ViewModel() {
                 direccion = "Retiro en local"
             )
 
-            // Reutiliza la instancia existente o agrega el nuevo cliente a la colección
             val clientePedido = clienteExistente ?: nuevoCliente
             if (clienteExistente == null) {
                 _clientes.value = _clientes.value.orEmpty() + clientePedido
@@ -123,7 +166,7 @@ class PizzeriaViewModel : ViewModel() {
             val nuevoPedido = Pedido(
                 idPedido = (contadorId++).toString(),
                 cliente = clientePedido,
-                tipoPizza = pizzaPepperoni,
+                tipoPizza = catalogoInicial.first(),
                 cantidadPizzas = cantidad
             )
 
@@ -133,6 +176,9 @@ class PizzeriaViewModel : ViewModel() {
             } else {
                 "Pedido #${nuevoPedido.idPedido} y nuevo cliente registrados con éxito."
             }
+
+            _isLoading.value = false
+            _mensajeProgreso.value = ""
         }
     }
 }
