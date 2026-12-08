@@ -38,6 +38,9 @@ import com.example.pizzeriaapp.ui.screens.VistaClientes
 import com.example.pizzeriaapp.ui.screens.VistaProductos
 import com.example.pizzeriaapp.ui.screens.VistaRegistroPedidos
 import com.example.pizzeriaapp.ui.screens.VistaResumen
+import com.example.pizzeriaapp.viewmodel.ConsultaViewModel
+import com.example.pizzeriaapp.viewmodel.MainViewModel
+import com.example.pizzeriaapp.viewmodel.RegistroViewModel
 
 // Secciones disponibles para la navegación desde el DropdownMenu
 enum class SeccionApp(val titulo: String) {
@@ -48,21 +51,33 @@ enum class SeccionApp(val titulo: String) {
 }
 
 /**
- * Pantalla raíz de la aplicación. Integra TopAppBar con DropdownMenu,
- * notificaciones de progreso y transiciones Fade In / Fade Out con AnimatedVisibility.
+ * Pantalla raíz de la aplicación. Conecta los tres ViewModels (MVVM)
+ * con las vistas independientes manteniendo los Composables libres de lógica de negocio (KISS).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PizzeriaScreen(
-    pizzeriaViewModel: PizzeriaViewModel = viewModel()
+    mainViewModel: MainViewModel = viewModel(),
+    registroViewModel: RegistroViewModel = viewModel(),
+    consultaViewModel: ConsultaViewModel = viewModel()
 ) {
-    // Suscripción reactiva a los estados del ViewModel
-    val clientes by pizzeriaViewModel.clientes.observeAsState(emptyList())
-    val pedidos by pizzeriaViewModel.pedidos.observeAsState(emptyList())
-    val productos by pizzeriaViewModel.productos.observeAsState(emptyList())
-    val isLoading by pizzeriaViewModel.isLoading.observeAsState(false)
-    val mensajeProgreso by pizzeriaViewModel.mensajeProgreso.observeAsState("")
-    val mensajeEstado by pizzeriaViewModel.mensajeEstado.observeAsState("")
+    // Estados observados desde MainViewModel
+    val clientes by mainViewModel.clientes.observeAsState(emptyList())
+    val pedidos by mainViewModel.pedidos.observeAsState(emptyList())
+    val isLoadingMain by mainViewModel.isLoading.observeAsState(false)
+    val mensajeProgresoMain by mainViewModel.mensajeProgreso.observeAsState("")
+
+    // Estados observados desde RegistroViewModel
+    val isLoadingRegistro by registroViewModel.isLoading.observeAsState(false)
+    val mensajeProgresoRegistro by registroViewModel.mensajeProgreso.observeAsState("")
+    val mensajeEstado by registroViewModel.mensajeEstado.observeAsState("")
+
+    // Estados observados desde ConsultaViewModel
+    val productos by consultaViewModel.productos.observeAsState(emptyList())
+
+    // Estado unificado de carga para la notificación de progreso
+    val isLoading = isLoadingMain || isLoadingRegistro
+    val mensajeProgreso = if (isLoadingRegistro) mensajeProgresoRegistro else mensajeProgresoMain
 
     // Control de navegación persistente ante cambios de configuración (rotación)
     var seccionActual by rememberSaveable { mutableStateOf(SeccionApp.RESUMEN) }
@@ -79,12 +94,10 @@ fun PizzeriaScreen(
             TopAppBar(
                 title = { Text("Kotlin Pizza - ${seccionActual.titulo}") },
                 actions = {
-                    // Botón de actualización manual para disparar la notificación de progreso
-                    IconButton(onClick = { pizzeriaViewModel.generarResumenActualizado() }) {
+                    IconButton(onClick = { mainViewModel.generarResumenActualizado() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar resumen")
                     }
 
-                    // Contenedor del menú desplegable interactivo
                     Box {
                         IconButton(onClick = { menuExpandido = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "Menú de navegación")
@@ -136,13 +149,11 @@ fun PizzeriaScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Animación Fade In/Out al iniciar la app y al alternar con el estado de carga
             AnimatedVisibility(
                 visible = pantallaVisible && !isLoading,
                 enter = fadeIn(animationSpec = tween(durationMillis = 600)),
                 exit = fadeOut(animationSpec = tween(durationMillis = 400))
             ) {
-                // Transiciones suaves Fade In/Out al navegar entre las secciones del menú
                 Box(modifier = Modifier.fillMaxSize()) {
                     AnimatedVisibility(
                         visible = seccionActual == SeccionApp.RESUMEN,
@@ -178,8 +189,14 @@ fun PizzeriaScreen(
                             mensajeEstado = mensajeEstado,
                             pedidos = pedidos,
                             onRegistrar = { nombre, rut, email, telefono, pizza, cantidad ->
-                                pizzeriaViewModel.registrarNuevoPedido(
-                                    nombre, rut, email, telefono, pizza, cantidad
+                                registroViewModel.registrarNuevoPedido(
+                                    nombre = nombre,
+                                    rut = rut,
+                                    email = email,
+                                    telefono = telefono,
+                                    pizzaSeleccionada = pizza,
+                                    cantidadTexto = cantidad,
+                                    onRegistroExitoso = { mainViewModel.sincronizarDatos() }
                                 )
                             }
                         )
@@ -187,7 +204,6 @@ fun PizzeriaScreen(
                 }
             }
 
-            // Notificación de progreso centrada con transición suave
             AnimatedVisibility(
                 visible = isLoading,
                 enter = fadeIn(tween(300)),
