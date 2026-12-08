@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.pizzeriaapp.PizzeriaViewModel
 import com.example.pizzeriaapp.ui.components.IndicadorProgreso
 import com.example.pizzeriaapp.ui.screens.VistaClientes
 import com.example.pizzeriaapp.ui.screens.VistaProductos
