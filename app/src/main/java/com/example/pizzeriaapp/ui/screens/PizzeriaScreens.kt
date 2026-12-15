@@ -22,6 +22,7 @@ import cl.duoc.pizzeria.data.Pizza
 import com.example.pizzeriaapp.ui.components.FormularioPedido
 import com.example.pizzeriaapp.ui.components.ItemPedidoCard
 import com.example.pizzeriaapp.ui.components.ResumenSistemaCard
+import com.example.pizzeriaapp.viewmodel.EstadoRegistro
 
 /**
  * Vista principal con saludo, tarjeta de resumen dinámico e historial de pedidos.
@@ -130,9 +131,11 @@ fun VistaProductos(productos: List<Pizza>) {
 @Composable
 fun VistaRegistroPedidos(
     productos: List<Pizza>,
-    mensajeEstado: String,
+    estadoRegistro: EstadoRegistro,
     pedidos: List<Pedido>,
-    onRegistrar: (String, String, String, String, Pizza?, String) -> Unit
+    onRegistrar: (String, String, String, String, Pizza?, String) -> Unit,
+    onCompartir: ((Pedido) -> Unit)? = null,
+    onCancelar: ((String) -> Unit)? = null
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -142,7 +145,7 @@ fun VistaRegistroPedidos(
         item {
             FormularioPedido(
                 productos = productos,
-                mensajeEstado = mensajeEstado,
+                estadoRegistro = estadoRegistro,
                 onRegistrar = onRegistrar
             )
         }
@@ -156,7 +159,11 @@ fun VistaRegistroPedidos(
             )
         }
         items(pedidos) { pedido ->
-            ItemPedidoCard(pedido = pedido)
+            ItemPedidoCard(
+                pedido = pedido,
+                onCompartir = onCompartir,
+                onCancelar = onCancelar
+            )
         }
     }
 }

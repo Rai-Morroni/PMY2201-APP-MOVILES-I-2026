@@ -89,6 +89,13 @@ class PizzeriaRepository : IPizzeriaRepository {
 
         return Pair(nuevoPedido, clienteExistente != null)
     }
+
+    /**
+     * Elimina un pedido del registro en memoria según su identificador.
+     */
+    override fun cancelarPedido(idPedido: String): Boolean {
+        return pedidos.removeAll { it.idPedido == idPedido }
+    }
 }
 
 /**

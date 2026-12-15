@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import cl.duoc.pizzeria.data.Cliente
 import cl.duoc.pizzeria.data.Pedido
 import cl.duoc.pizzeria.data.repository.IPizzeriaRepository
-import cl.duoc.pizzeria.data.repository.RepositoryProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -16,7 +15,7 @@ import kotlinx.coroutines.launch
  * Gestiona el estado de la pantalla principal (resumen del sistema, clientes y pedidos).
  */
 class MainViewModel(
-    private val repository: IPizzeriaRepository = RepositoryProvider.pizzeriaRepository
+    private val repository: IPizzeriaRepository
 ) : ViewModel() {
 
     private val _clientes = MutableLiveData<List<Cliente>>(emptyList())
@@ -35,15 +34,35 @@ class MainViewModel(
         cargarDatosIniciales()
     }
 
-    /**
-     * Carga los datos iniciales desde el repositorio mostrando el indicador de progreso.
-     */
     private fun cargarDatosIniciales() {
         viewModelScope.launch {
             _isLoading.value = true
             _mensajeProgreso.value = "Cargando datos iniciales..."
             try {
-                delay(1000)
+                delay(800)
+                sincronizarDatos()
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                _isLoading.value = false
+                _mensajeProgreso.value = ""
+            }
+        }
+    }
+
+    fun sincronizarDatos() {
+        _clientes.value = repository.obtenerClientes()
+        _pedidos.value = repository.obtenerPedidos()
+    }
+
+    fun generarResumenActualizado() {
+        if (_isLoading.value == true) return
+
+        viewModelScope.launch {
+            _isLoading.value = true
+            _mensajeProgreso.value = "Generando resumen del sistema..."
+            try {
+                delay(800)
                 sincronizarDatos()
             } catch (e: CancellationException) {
                 throw e
@@ -55,31 +74,11 @@ class MainViewModel(
     }
 
     /**
-     * Actualiza inmediatamente las listas desde el repositorio (usado tras registrar nuevos pedidos).
+     * Cancela un pedido en el repositorio y actualiza el listado reactivo.
      */
-    fun sincronizarDatos() {
-        _clientes.value = repository.obtenerClientes()
-        _pedidos.value = repository.obtenerPedidos()
-    }
-
-    /**
-     * Refresca el resumen manualmente con notificación de progreso y control de concurrencia.
-     */
-    fun generarResumenActualizado() {
-        if (_isLoading.value == true) return
-
-        viewModelScope.launch {
-            _isLoading.value = true
-            _mensajeProgreso.value = "Generando resumen del sistema..."
-            try {
-                delay(1000)
-                sincronizarDatos()
-            } catch (e: CancellationException) {
-                throw e
-            } finally {
-                _isLoading.value = false
-                _mensajeProgreso.value = ""
-            }
+    fun cancelarPedido(idPedido: String) {
+        if (repository.cancelarPedido(idPedido)) {
+            sincronizarDatos()
         }
     }
 }

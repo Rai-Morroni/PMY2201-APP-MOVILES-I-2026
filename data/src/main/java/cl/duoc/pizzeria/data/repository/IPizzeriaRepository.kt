@@ -20,4 +20,5 @@ interface IPizzeriaRepository {
         pizza: Pizza,
         cantidad: Int
     ): Pair<Pedido, Boolean>
+    fun cancelarPedido(idPedido: String): Boolean
 }

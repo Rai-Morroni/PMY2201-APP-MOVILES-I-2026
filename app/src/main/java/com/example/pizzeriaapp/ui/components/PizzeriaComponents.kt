@@ -2,11 +2,15 @@ package com.example.pizzeriaapp.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -14,10 +18,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +38,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import cl.duoc.pizzeria.data.Pedido
 import cl.duoc.pizzeria.data.Pizza
+import cl.duoc.pizzeria.utils.Validaciones
+import com.example.pizzeriaapp.viewmodel.EstadoRegistro
 
 /**
  * Notificación visual de carga con CircularProgressIndicator y mensaje contextual.
@@ -83,14 +91,13 @@ fun ResumenSistemaCard(
 }
 
 /**
- * Formulario con estado local para el ingreso de cliente, selección de producto y cantidad.
- * Delega la validación y persistencia al callback onRegistrar (state hoisting).
+ * Formulario con validaciones en tiempo real y manejo de estado tipado (EstadoRegistro).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormularioPedido(
     productos: List<Pizza>,
-    mensajeEstado: String,
+    estadoRegistro: EstadoRegistro,
     onRegistrar: (String, String, String, String, Pizza?, String) -> Unit
 ) {
     var nombre by remember { mutableStateOf("") }
@@ -99,9 +106,14 @@ fun FormularioPedido(
     var telefono by remember { mutableStateOf("") }
     var cantidad by remember { mutableStateOf("1") }
 
-    // Estado del selector desplegable de productos
     var menuProductosExpandido by remember { mutableStateOf(false) }
     var pizzaSeleccionada by remember(productos) { mutableStateOf(productos.firstOrNull()) }
+
+    // Validaciones reactivas en tiempo real (se activan cuando el usuario comienza a escribir)
+    val rutInvalido = rut.isNotEmpty() && !Validaciones.esRutValido(rut)
+    val emailInvalido = email.isNotEmpty() && !Validaciones.esEmailValido(email)
+    val telefonoInvalido = telefono.isNotEmpty() && !Validaciones.esTelefonoValido(telefono)
+    val cantidadInvalida = cantidad.isNotEmpty() && !Validaciones.esCantidadValida(cantidad.toIntOrNull() ?: 0)
 
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -125,6 +137,8 @@ fun FormularioPedido(
                 value = rut,
                 onValueChange = { rut = it },
                 label = { Text("RUT (ej: 12345678-9)") },
+                isError = rutInvalido,
+                supportingText = { if (rutInvalido) Text("Formato esperado: 12345678-9") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -132,6 +146,8 @@ fun FormularioPedido(
                 value = email,
                 onValueChange = { email = it },
                 label = { Text("Correo electrónico") },
+                isError = emailInvalido,
+                supportingText = { if (emailInvalido) Text("Ingresa un correo válido") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -140,6 +156,8 @@ fun FormularioPedido(
                 value = telefono,
                 onValueChange = { telefono = it },
                 label = { Text("Teléfono (9 a 11 dígitos)") },
+                isError = telefonoInvalido,
+                supportingText = { if (telefonoInvalido) Text("Debe contener entre 9 y 11 dígitos") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -159,7 +177,7 @@ fun FormularioPedido(
                     label = { Text("Producto") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuProductosExpandido) },
                     modifier = Modifier
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         .fillMaxWidth()
                 )
                 ExposedDropdownMenu(
@@ -168,7 +186,7 @@ fun FormularioPedido(
                 ) {
                     productos.forEach { pizza ->
                         DropdownMenuItem(
-                            text = { Text("${pizza.nombrePizza} - $${pizza.precioUnitario}") },
+                            text = { Text("${pizza.nombrePizza} -$${pizza.precioUnitario}") },
                             onClick = {
                                 pizzaSeleccionada = pizza
                                 menuProductosExpandido = false
@@ -182,6 +200,8 @@ fun FormularioPedido(
                 value = cantidad,
                 onValueChange = { cantidad = it },
                 label = { Text("Cantidad de Pizzas (1-100)") },
+                isError = cantidadInvalida,
+                supportingText = { if (cantidadInvalida) Text("Rango permitido: 1 a 100") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -191,35 +211,79 @@ fun FormularioPedido(
                 onClick = { onRegistrar(nombre, rut, email, telefono, pizzaSeleccionada, cantidad) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Registrar Pedido")
+                Text("Confirmar Pedido")
             }
 
-            // Retroalimentación visual diferenciada para errores de validación y éxito
-            if (mensajeEstado.isNotEmpty()) {
-                val esError = mensajeEstado.startsWith("Error")
-                Text(
-                    text = mensajeEstado,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (esError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                )
+            // Renderizado seguro según el estado tipado EstadoRegistro
+            when (estadoRegistro) {
+                is EstadoRegistro.Exito -> {
+                    Text(
+                        text = estadoRegistro.mensaje,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                is EstadoRegistro.Error -> {
+                    Text(
+                        text = estadoRegistro.mensaje,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                EstadoRegistro.Inicial -> Unit
             }
         }
     }
 }
 
 /**
- * Representación visual de un registro individual dentro del historial de pedidos.
+ * Tarjeta individual de pedido con acciones opcionales para compartir (Intent implícito) y cancelar.
  */
 @Composable
-fun ItemPedidoCard(pedido: Pedido) {
+fun ItemPedidoCard(
+    pedido: Pedido,
+    onCompartir: ((Pedido) -> Unit)? = null,
+    onCancelar: ((String) -> Unit)? = null
+) {
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
-                text = "Pedido #${pedido.idPedido} - ${pedido.cliente.nombre}",
+                text = "Pedido #${pedido.idPedido} -${pedido.cliente.nombre}",
                 fontWeight = FontWeight.Bold
             )
-            Text("${pedido.cantidadPizzas}x ${pedido.tipoPizza.nombrePizza} | Total: $${pedido.calcularTotal()}")
+            Text("${pedido.cantidadPizzas}x ${pedido.tipoPizza.nombrePizza} | Total:$${pedido.calcularTotal()}")
             Text("Estado: ${pedido.estado}", style = MaterialTheme.typography.bodySmall)
+
+            if (onCompartir != null || onCancelar != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (onCompartir != null) {
+                        OutlinedButton(
+                            onClick = { onCompartir(pedido) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null)
+                            Text(" Compartir")
+                        }
+                    }
+                    if (onCancelar != null) {
+                        OutlinedButton(
+                            onClick = { onCancelar(pedido.idPedido) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null)
+                            Text(" Cancelar")
+                        }
+                    }
+                }
+            }
         }
     }
 }
