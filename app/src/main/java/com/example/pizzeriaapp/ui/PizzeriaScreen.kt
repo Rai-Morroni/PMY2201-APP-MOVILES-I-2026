@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
@@ -26,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +59,9 @@ import com.example.pizzeriaapp.viewmodel.ConsultaViewModel
 import com.example.pizzeriaapp.viewmodel.MainViewModel
 import com.example.pizzeriaapp.viewmodel.PizzeriaViewModelFactory
 
+/**
+ * Secciones internas gestionadas dentro de la pantalla principal.
+ */
 enum class SeccionApp(val titulo: String) {
     RESUMEN("Inicio"),
     CLIENTES("Clientes"),
@@ -65,7 +70,7 @@ enum class SeccionApp(val titulo: String) {
 
 /**
  * Pantalla principal con Material Theme 3, logotipo, acceso a Activities mediante Intents explícitos,
- * menú desplegable, animaciones Fade In/Out y estado de conectividad.
+ * menú desplegable completo, animaciones Fade In/Out y estado de conectividad.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +79,7 @@ fun PizzeriaScreen(
     mensajeDeepLink: String,
     onAbrirPedidos: () -> Unit,
     onAbrirRepartidores: () -> Unit,
+    onCerrarSesion: () -> Unit,
     factory: PizzeriaViewModelFactory = remember {
         PizzeriaViewModelFactory(RepositoryProvider.pizzeriaRepository)
     }
@@ -81,12 +87,14 @@ fun PizzeriaScreen(
     val mainViewModel: MainViewModel = viewModel(factory = factory)
     val consultaViewModel: ConsultaViewModel = viewModel(factory = factory)
 
+    // Observación reactiva de estados desde los ViewModels
     val clientes by mainViewModel.clientes.observeAsState(emptyList())
     val pedidos by mainViewModel.pedidos.observeAsState(emptyList())
     val isLoading by mainViewModel.isLoading.observeAsState(false)
     val mensajeProgreso by mainViewModel.mensajeProgreso.observeAsState("")
     val productos by consultaViewModel.productos.observeAsState(emptyList())
 
+    // Estado de navegación persistente ante rotación de pantalla
     var seccionActual by rememberSaveable { mutableStateOf(SeccionApp.RESUMEN) }
     var menuExpandido by remember { mutableStateOf(false) }
     var pantallaVisible by remember { mutableStateOf(false) }
@@ -101,9 +109,12 @@ fun PizzeriaScreen(
             TopAppBar(
                 title = { Text("Kotlin Pizza - ${seccionActual.titulo}") },
                 actions = {
+                    // Botón para refrescar manualmente los datos del resumen
                     IconButton(onClick = { mainViewModel.generarResumenActualizado() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar resumen")
                     }
+
+                    // Menú desplegable unificado con todas las secciones y cierre de sesión
                     Box {
                         IconButton(onClick = { menuExpandido = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "Menú de navegación")
@@ -130,7 +141,12 @@ fun PizzeriaScreen(
                             )
                             DropdownMenuItem(
                                 text = { Text("Catálogo de Productos") },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.List,
+                                        contentDescription = null
+                                    )
+                                },
                                 onClick = {
                                     seccionActual = SeccionApp.PRODUCTOS
                                     menuExpandido = false
@@ -142,6 +158,23 @@ fun PizzeriaScreen(
                                 onClick = {
                                     menuExpandido = false
                                     onAbrirPedidos()
+                                }
+                            )
+
+                            HorizontalDivider()
+
+                            // Cierre de sesión ubicado al final del menú para evitar duplicidad en la barra
+                            DropdownMenuItem(
+                                text = { Text("Cerrar Sesión") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ExitToApp,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    menuExpandido = false
+                                    onCerrarSesion()
                                 }
                             )
                         }
@@ -191,6 +224,7 @@ fun PizzeriaScreen(
                             }
                         }
 
+                        // Banner visible únicamente cuando la app se abre mediante Deep Link externo
                         if (mensajeDeepLink.isNotEmpty()) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -206,6 +240,7 @@ fun PizzeriaScreen(
                             }
                         }
 
+                        // Accesos rápidos mediante Intents explícitos y cambio de sección
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -231,7 +266,7 @@ fun PizzeriaScreen(
                         }
                     }
 
-                    // Contenido dinámico según sección seleccionada
+                    // Contenido dinámico con transiciones Fade In / Fade Out
                     Box(modifier = Modifier.weight(1f)) {
                         androidx.compose.animation.AnimatedVisibility(
                             visible = seccionActual == SeccionApp.RESUMEN,
@@ -258,6 +293,7 @@ fun PizzeriaScreen(
                 }
             }
 
+            // Indicador de carga centrado durante operaciones asíncronas
             AnimatedVisibility(
                 visible = isLoading,
                 enter = fadeIn(tween(300)),

@@ -60,6 +60,14 @@ class MainActivity : ComponentActivity() {
                     },
                     onAbrirRepartidores = {
                         startActivity(Intent(this, RepartidoresActivity::class.java))
+                    },
+                    onCerrarSesion = {
+                        // Limpia y retorna a LoginActivity para cambiar de usuario
+                        val intentLogin = Intent(this, LoginActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                        startActivity(intentLogin)
+                        finish()
                     }
                 )
             }
