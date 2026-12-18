@@ -3,20 +3,22 @@ package com.example.pizzeriaapp.provider
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.UriMatcher
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import cl.duoc.pizzeria.data.repository.RepositoryProvider
 
 /**
- * Content Provider que expone los pedidos registrados en formato tabular (Cursor)
- * para ser consultados por aplicaciones externas autorizadas.
+ * Content Provider con validación de permisos, URI y proyección de columnas
+ * para exponer los pedidos de forma segura.
  */
 class PizzeriaContentProvider : ContentProvider() {
 
     companion object {
         const val AUTHORITY = "com.example.pizzeriaapp.provider"
         const val PATH_PEDIDOS = "pedidos"
+        const val PERMISO_LECTURA = "com.example.pizzeriaapp.permission.READ_PEDIDOS"
         val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/$PATH_PEDIDOS")
 
         private const val CODE_PEDIDOS = 1
@@ -24,15 +26,11 @@ class PizzeriaContentProvider : ContentProvider() {
             addURI(AUTHORITY, PATH_PEDIDOS, CODE_PEDIDOS)
         }
 
-        // Columnas expuestas en el Cursor
         val COLUMNAS = arrayOf("id_pedido", "cliente", "producto", "cantidad", "total", "estado")
     }
 
     override fun onCreate(): Boolean = true
 
-    /**
-     * Retorna un Cursor con el listado actual de pedidos obtenidos desde el repositorio.
-     */
     override fun query(
         uri: Uri,
         projection: Array<out String>?,
@@ -40,6 +38,23 @@ class PizzeriaContentProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?
     ): Cursor? {
+        val ctx = context ?: throw IllegalStateException("Contexto no disponible en ContentProvider.")
+
+        // Verificación explícita del permiso de lectura
+        val permisoOtorgado = ctx.checkCallingOrSelfPermission(PERMISO_LECTURA) ==
+                PackageManager.PERMISSION_GRANTED
+        if (!permisoOtorgado) {
+            throw SecurityException("Acceso denegado: se requiere el permiso $PERMISO_LECTURA")
+        }
+
+        // Validación de columnas si el cliente solicita una proyección específica
+        if (projection != null) {
+            val columnasInvalidas = projection.filterNot { it in COLUMNAS }
+            if (columnasInvalidas.isNotEmpty()) {
+                throw IllegalArgumentException("Columnas no válidas: ${columnasInvalidas.joinToString()}")
+            }
+        }
+
         return when (uriMatcher.match(uri)) {
             CODE_PEDIDOS -> {
                 val cursor = MatrixCursor(COLUMNAS)
@@ -56,7 +71,7 @@ class PizzeriaContentProvider : ContentProvider() {
                         )
                     )
                 }
-                cursor.setNotificationUri(context?.contentResolver, uri)
+                cursor.setNotificationUri(ctx.contentResolver, uri)
                 cursor
             }
             else -> throw IllegalArgumentException("URI no soportada: $uri")

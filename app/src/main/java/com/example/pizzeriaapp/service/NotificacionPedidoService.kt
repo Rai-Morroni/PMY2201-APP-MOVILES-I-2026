@@ -1,10 +1,12 @@
 package com.example.pizzeriaapp.service
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -17,8 +19,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Servicio en segundo plano (Started Service) encargado de simular el seguimiento
- * del reparto y emitir notificaciones automáticas al cliente.
+ * Foreground Service encargado de ejecutar el seguimiento del reparto en segundo plano
+ * y emitir notificaciones independientes por cada pedido sin sobrescribirlas.
  */
 class NotificacionPedidoService : Service() {
 
@@ -28,6 +30,7 @@ class NotificacionPedidoService : Service() {
         const val CHANNEL_ID = "pizzeria_pedidos_channel"
         const val EXTRA_ID_PEDIDO = "extra_id_pedido"
         const val EXTRA_CLIENTE = "extra_cliente"
+        private const val FOREGROUND_ID = 9001
         private const val TAG = "NotificacionPedidoSvc"
     }
 
@@ -40,11 +43,28 @@ class NotificacionPedidoService : Service() {
         val idPedido = intent?.getStringExtra(EXTRA_ID_PEDIDO) ?: "1001"
         val nombreCliente = intent?.getStringExtra(EXTRA_CLIENTE) ?: "Cliente"
 
-        // Ejecución asíncrona en segundo plano para no bloquear el hilo principal
+        // ID único asociado al pedido para evitar superposición entre clientes
+        val idNotificacion = idPedido.hashCode().let { if (it == 0) 1 else it }
+
+        // Inicia el servicio en primer plano inmediatamente (obligatorio en Android 8+)
+        val notificacionServicio = construirNotificacion(
+            titulo = "Kotlin Pizza - Despacho activo",
+            contenido = "Gestionando entrega del Pedido #$idPedido..."
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                FOREGROUND_ID,
+                notificacionServicio,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(FOREGROUND_ID, notificacionServicio)
+        }
+
         serviceScope.launch {
-            Log.d(TAG, "Iniciando seguimiento en segundo plano para Pedido #$idPedido")
+            Log.d(TAG, "Seguimiento iniciado para Pedido #$idPedido (Notif ID: $idNotificacion)")
             mostrarNotificacion(
-                idNotificacion = 101,
+                idNotificacion = idNotificacion,
                 titulo = "Kotlin Pizza - Pedido #$idPedido en camino",
                 contenido = "Hola $nombreCliente, tu pedido salió del local con nuestro repartidor."
             )
@@ -52,13 +72,13 @@ class NotificacionPedidoService : Service() {
             delay(4000)
 
             mostrarNotificacion(
-                idNotificacion = 102,
+                idNotificacion = idNotificacion,
                 titulo = "Kotlin Pizza - Pedido #$idPedido entregado",
                 contenido = "$nombreCliente, tu pedido ha llegado a destino. ¡Buen provecho!"
             )
             Log.d(TAG, "Seguimiento finalizado para Pedido #$idPedido")
 
-            // Detiene el servicio automáticamente al concluir la tarea
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
 
@@ -72,9 +92,6 @@ class NotificacionPedidoService : Service() {
         serviceScope.cancel()
     }
 
-    /**
-     * Registra el canal de notificaciones requerido a partir de Android 8.0 (API 26).
-     */
     private fun crearCanalNotificaciones() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val canal = NotificationChannel(
@@ -89,19 +106,18 @@ class NotificacionPedidoService : Service() {
         }
     }
 
-    /**
-     * Construye y despacha la notificación en la barra de estado del dispositivo.
-     */
-    private fun mostrarNotificacion(idNotificacion: Int, titulo: String, contenido: String) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val notificacion = NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun construirNotificacion(titulo: String, contenido: String): Notification {
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(titulo)
             .setContentText(contenido)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()
+    }
 
-        manager.notify(idNotificacion, notificacion)
+    private fun mostrarNotificacion(idNotificacion: Int, titulo: String, contenido: String) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(idNotificacion, construirNotificacion(titulo, contenido))
     }
 }

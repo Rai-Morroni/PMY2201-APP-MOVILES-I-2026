@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Permisos de sistema para conectividad y notificaciones -->
+    <!-- Permisos de sistema para conectividad, notificaciones y Foreground Service -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <!-- Permiso personalizado para controlar el acceso externo al Content Provider -->
+    <!-- Permiso personalizado para controlar el acceso al Content Provider -->
     <permission
         android:name="com.example.pizzeriaapp.permission.READ_PEDIDOS"
         android:protectionLevel="normal" />
+    <uses-permission android:name="com.example.pizzeriaapp.permission.READ_PEDIDOS" />
 
     <application
         android:allowBackup="true"
@@ -18,17 +21,22 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PizzeriaApp">
 
-        <!-- Actividad principal con Intent Filter de inicio y Deep Link externo -->
+        <!-- Actividad de entrada (LAUNCHER): Autenticación de Personal y Clientes -->
         <activity
-            android:name=".MainActivity"
+            android:name=".LoginActivity"
             android:exported="true"
             android:theme="@style/Theme.PizzeriaApp">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
 
-            <!-- Intent Filter para abrir la app desde un enlace externo de confirmación -->
+        <!-- Actividad principal de gestión (Personal Autorizado + Deep Link externo) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.PizzeriaApp">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -39,7 +47,13 @@
             </intent-filter>
         </activity>
 
-        <!-- Actividades secundarias (se implementan en Fase 3) -->
+        <!-- Portal exclusivo para clientes autenticados -->
+        <activity
+            android:name=".ClientePortalActivity"
+            android:exported="false"
+            android:theme="@style/Theme.PizzeriaApp" />
+
+        <!-- Actividades secundarias de gestión -->
         <activity
             android:name=".PedidosActivity"
             android:exported="false"
@@ -50,10 +64,11 @@
             android:exported="false"
             android:theme="@style/Theme.PizzeriaApp" />
 
-        <!-- Servicio en segundo plano para notificaciones de reparto -->
+        <!-- Foreground Service para notificaciones de reparto en segundo plano -->
         <service
             android:name=".service.NotificacionPedidoService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Content Provider protegido por permiso personalizado -->
         <provider

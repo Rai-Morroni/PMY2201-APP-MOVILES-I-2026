@@ -103,4 +103,5 @@ class PizzeriaRepository : IPizzeriaRepository {
  */
 object RepositoryProvider {
     val pizzeriaRepository: IPizzeriaRepository = PizzeriaRepository()
+    val authRepository: IAuthRepository = AuthRepository()
 }
