@@ -71,7 +71,8 @@ fun ClientePortalScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
                     Column(
@@ -83,7 +84,10 @@ fun ClientePortalScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("20% de descuento en tu segunda Pizza Pepperoni Familiar usando el código KOTLIN20.")
+                        Text(
+                            text = "20% de descuento en tu segunda Pizza Pepperoni Familiar. " +
+                                    "Menciona el código KOTLIN20 al realizar tu pedido en local o por teléfono."
+                        )
                     }
                 }
             }
@@ -94,8 +98,18 @@ fun ClientePortalScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
-            items(pedidos, key = { it.idPedido }) { pedido ->
-                ItemPedidoCard(pedido = pedido)
+            if (pedidos.isEmpty()) {
+                item {
+                    Text(
+                        text = "Aún no tienes pedidos registrados con tu cuenta.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            } else {
+                items(pedidos, key = { it.idPedido }) { pedido ->
+                    ItemPedidoCard(pedido = pedido)
+                }
             }
         }
     }

@@ -33,7 +33,8 @@ import com.example.pizzeriaapp.viewmodel.PizzeriaViewModelFactory
 import com.example.pizzeriaapp.viewmodel.RegistroViewModel
 
 /**
- * Actividad dedicada al registro, listado, cancelación y compartición de pedidos.
+ * Actividad dedicada al registro, listado, filtrado, cambio de estado,
+ * cancelación y compartición de pedidos.
  */
 class PedidosActivity : ComponentActivity() {
 
@@ -88,7 +89,7 @@ class PedidosActivity : ComponentActivity() {
                                 productos = productos,
                                 estadoRegistro = estadoRegistro,
                                 pedidos = pedidos,
-                                onRegistrar = { nombre, rut, email, telefono, pizza, cantidad ->
+                                onRegistrar = { nombre, rut, email, telefono, pizza, cantidad, tamano, preferencias ->
                                     registroViewModel.registrarNuevoPedido(
                                         nombre = nombre,
                                         rut = rut,
@@ -96,18 +97,23 @@ class PedidosActivity : ComponentActivity() {
                                         telefono = telefono,
                                         pizzaSeleccionada = pizza,
                                         cantidadTexto = cantidad,
+                                        tamano = tamano,
+                                        preferenciasEntrega = preferencias,
                                         onRegistroExitoso = { mainViewModel.sincronizarDatos() }
                                     )
                                 },
                                 onCompartir = { pedido -> compartirPedido(pedido) },
-                                onCancelar = { idPedido -> mainViewModel.cancelarPedido(idPedido) }
+                                onCancelar = { idPedido -> mainViewModel.cancelarPedido(idPedido) },
+                                onCambiarEstado = { idPedido, nuevoEstado ->
+                                    mainViewModel.actualizarEstadoPedido(idPedido, nuevoEstado)
+                                }
                             )
                         }
                     }
                 }
             }
         }
-    }
+    } // <- Cierre de onCreate antes de declarar métodos de la clase
 
     /**
      * Lanza un Intent implícito (ACTION_SEND) para compartir el detalle del pedido con apps externas.
@@ -115,8 +121,10 @@ class PedidosActivity : ComponentActivity() {
     private fun compartirPedido(pedido: Pedido) {
         val resumen = "Kotlin Pizza - Pedido #${pedido.idPedido}\n" +
                 "Cliente: ${pedido.cliente.nombre}\n" +
-                "Detalle: ${pedido.cantidadPizzas}x ${pedido.tipoPizza.nombrePizza}\n" +
-                "Total: $${pedido.calcularTotal()} | Estado: ${pedido.estado}"
+                "Detalle: ${pedido.cantidadPizzas}x ${pedido.tipoPizza.nombrePizza} (${pedido.tamano})\n" +
+                "Preferencias: ${pedido.preferenciasEntrega}\n" +
+                "Repartidor: ${pedido.repartidorAsignado}\n" +
+                "Total: $${pedido.calcularTotal()} | Estado: ${pedido.estadoEntrega}"
 
         val intentCompartir = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"

@@ -34,6 +34,8 @@ class RegistroViewModel(
         telefono: String,
         pizzaSeleccionada: Pizza?,
         cantidadTexto: String,
+        tamano: String = "Familiar",
+        preferenciasEntrega: String = "Entrega estándar",
         onRegistroExitoso: () -> Unit = {}
     ) {
         if (_isLoading.value == true) return
@@ -78,7 +80,9 @@ class RegistroViewModel(
                     email = email.trim(),
                     telefonoFormateado = Validaciones.formatearTelefono(telefono),
                     pizza = pizzaSeleccionada,
-                    cantidad = cantidad
+                    cantidad = cantidad,
+                    tamano = tamano,
+                    preferenciasEntrega = preferenciasEntrega.ifBlank { "Entrega estándar" }
                 )
 
                 val mensaje = if (clienteExistia) {

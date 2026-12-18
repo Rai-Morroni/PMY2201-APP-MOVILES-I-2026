@@ -67,7 +67,7 @@ class PizzeriaContentProvider : ContentProvider() {
                             pedido.tipoPizza.nombrePizza,
                             pedido.cantidadPizzas,
                             pedido.calcularTotal(),
-                            pedido.estado.toString()
+                            pedido.estadoEntrega
                         )
                     )
                 }

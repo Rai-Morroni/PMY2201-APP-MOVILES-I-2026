@@ -13,7 +13,11 @@ class Pedido(
     val idPedido: String,       // Identificador único del pedido
     val cliente: Cliente,       // Integra el objeto Cliente completo, no solo datos sueltos
     val tipoPizza: Pizza,       // Integra el objeto Pizza para luego entregarlo a Lista de Productos
-    val cantidadPizzas: Int
+    val cantidadPizzas: Int,
+    val tamano: String = "Familiar",
+    val preferenciasEntrega: String = "Entrega estándar",
+    var repartidorAsignado: String = "Sin asignar",
+    var estadoEntrega: String = "EN_PREPARACION"
 
 ) {
     // El estado ya no entra por el constructor, se crea por defecto  "EN_PREPARACION". Se asigna como 'var' para poder mutar

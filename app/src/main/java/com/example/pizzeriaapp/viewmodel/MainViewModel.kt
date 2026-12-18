@@ -30,6 +30,10 @@ class MainViewModel(
     private val _mensajeProgreso = MutableLiveData("")
     val mensajeProgreso: LiveData<String> = _mensajeProgreso
 
+    // Lista de repartidores disponibles expuesta de forma reactiva
+    private val _repartidores = MutableLiveData<List<String>>(emptyList())
+    val repartidores: LiveData<List<String>> = _repartidores
+
     init {
         cargarDatosIniciales()
     }
@@ -53,6 +57,52 @@ class MainViewModel(
     fun sincronizarDatos() {
         _clientes.value = repository.obtenerClientes()
         _pedidos.value = repository.obtenerPedidos()
+        _repartidores.value = repository.obtenerRepartidores()
+    }
+
+    /**
+     * Actualiza el estado de un pedido y refresca la interfaz.
+     */
+    fun actualizarEstadoPedido(idPedido: String, nuevoEstado: String) {
+        if (repository.actualizarEstadoPedido(idPedido, nuevoEstado)) {
+            sincronizarDatos()
+        }
+    }
+
+    /**
+     * Asigna un repartidor a un pedido y refresca la interfaz.
+     */
+    fun asignarRepartidor(idPedido: String, nombreRepartidor: String) {
+        if (repository.asignarRepartidor(idPedido, nombreRepartidor)) {
+            sincronizarDatos()
+        }
+    }
+
+    /**
+     * Crea un nuevo cliente en el repositorio y actualiza el listado.
+     */
+    fun agregarCliente(cliente: Cliente): Boolean {
+        val exito = repository.agregarCliente(cliente)
+        if (exito) sincronizarDatos()
+        return exito
+    }
+
+    /**
+     * Actualiza los datos de un cliente existente y sincroniza el estado.
+     */
+    fun actualizarCliente(rutOriginal: String, clienteActualizado: Cliente): Boolean {
+        val exito = repository.actualizarCliente(rutOriginal, clienteActualizado)
+        if (exito) sincronizarDatos()
+        return exito
+    }
+
+    /**
+     * Elimina un cliente por RUT y refresca la vista.
+     */
+    fun eliminarCliente(rut: String) {
+        if (repository.eliminarCliente(rut)) {
+            sincronizarDatos()
+        }
     }
 
     fun generarResumenActualizado() {

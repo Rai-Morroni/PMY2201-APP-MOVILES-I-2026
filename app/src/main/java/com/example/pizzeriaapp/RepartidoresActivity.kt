@@ -37,14 +37,23 @@ class RepartidoresActivity : ComponentActivity() {
             MaterialTheme {
                 val mainViewModel: MainViewModel = viewModel(factory = factory)
                 val pedidos by mainViewModel.pedidos.observeAsState(emptyList())
+                val repartidores by mainViewModel.repartidores.observeAsState(emptyList())
                 var resultadoProvider by remember { mutableStateOf("") }
 
                 RepartidoresScreen(
                     pedidos = pedidos,
+                    repartidores = repartidores,
                     resultadoProvider = resultadoProvider,
                     onVolver = { finish() },
                     onConsultarProvider = { resultadoProvider = consultarContentProvider() },
+                    onAsignarRepartidor = { idPedido, repartidor ->
+                        mainViewModel.asignarRepartidor(idPedido, repartidor)
+                    },
+                    onCambiarEstado = { idPedido, nuevoEstado ->
+                        mainViewModel.actualizarEstadoPedido(idPedido, nuevoEstado)
+                    },
                     onDespachar = { idPedido, nombreCliente ->
+                        mainViewModel.actualizarEstadoPedido(idPedido, "EN_CAMINO")
                         iniciarSeguimientoReparto(idPedido, nombreCliente)
                     }
                 )

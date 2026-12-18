@@ -4,5 +4,6 @@ data class Cliente(
     override var telefono: String,
     override val email: String,
     override val rut: String,
-    val direccion: String
+    val direccion: String,
+    val preferenciasCompra: String = "Sin preferencias"
 ) : Usuario(nombre, telefono, email, rut)

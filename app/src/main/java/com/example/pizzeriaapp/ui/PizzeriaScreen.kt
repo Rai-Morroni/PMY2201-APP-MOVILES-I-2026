@@ -58,6 +58,10 @@ import com.example.pizzeriaapp.ui.screens.VistaResumen
 import com.example.pizzeriaapp.viewmodel.ConsultaViewModel
 import com.example.pizzeriaapp.viewmodel.MainViewModel
 import com.example.pizzeriaapp.viewmodel.PizzeriaViewModelFactory
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
  * Secciones internas gestionadas dentro de la pantalla principal.
@@ -99,9 +103,19 @@ fun PizzeriaScreen(
     var menuExpandido by remember { mutableStateOf(false) }
     var pantallaVisible by remember { mutableStateOf(false) }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                mainViewModel.sincronizarDatos()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
         pantallaVisible = true
-        mainViewModel.sincronizarDatos()
     }
 
     Scaffold(
@@ -280,7 +294,14 @@ fun PizzeriaScreen(
                             enter = fadeIn(tween(400)),
                             exit = fadeOut(tween(250))
                         ) {
-                            VistaClientes(clientes = clientes)
+                            VistaClientes(
+                                clientes = clientes,
+                                onAgregarCliente = { mainViewModel.agregarCliente(it) },
+                                onActualizarCliente = { rut, actualizado ->
+                                    mainViewModel.actualizarCliente(rut, actualizado)
+                                },
+                                onEliminarCliente = { mainViewModel.eliminarCliente(it) }
+                            )
                         }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = seccionActual == SeccionApp.PRODUCTOS,

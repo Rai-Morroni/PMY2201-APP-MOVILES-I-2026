@@ -33,23 +33,47 @@ object Validaciones {
     }
 
     /**
-     * Comprueba que el teléfono contenga exclusivamente entre 9 y 11 dígitos numéricos.
+     * Valida un número telefónico chileno aceptando 9 dígitos locales (ej: "9 1234 5678")
+     * o el formato completo con código de país (+56 / 56 + 9 dígitos = 11 dígitos).
+     * Rechaza letras o símbolos ajenos a un teléfono.
      */
     fun esTelefonoValido(telefono: String): Boolean {
         val limpio = telefono.trim()
-        return limpio.length in 9..11 && limpio.all { it.isDigit() }
+        if (limpio.isEmpty()) return false
+        // Permite dígitos, espacios, guiones, paréntesis y un '+' opcional únicamente al inicio
+        if (!Regex("^\\+?[0-9\\s()-]+$").matches(limpio)) return false
+
+        val soloDigitos = limpio.filter { it.isDigit() }
+        return soloDigitos.length == 9 ||
+                (soloDigitos.length == 11 && soloDigitos.startsWith("56"))
     }
 
     /**
-     * Formatea números chilenos de 9 dígitos al estándar +56 (9) XXXX-XXXX.
+     * Normaliza cualquier teléfono válido al formato estándar "+56 9 1234 5678".
+     * Es idempotente: si ya trae +56/56, no duplica el prefijo.
      */
     fun formatearTelefono(telefono: String): String {
         val soloDigitos = telefono.filter { it.isDigit() }
-        return if (soloDigitos.length == 9) {
-            "+56 (${soloDigitos.substring(0, 1)}) ${soloDigitos.substring(1, 5)}-${soloDigitos.substring(5)}"
-        } else {
-            telefono
+        val numeroLocal = when {
+            soloDigitos.length == 11 && soloDigitos.startsWith("56") -> soloDigitos.drop(2)
+            soloDigitos.length == 9 -> soloDigitos
+            else -> return telefono.trim()
         }
+        return "+56 ${numeroLocal[0]} ${numeroLocal.substring(1, 5)} ${numeroLocal.substring(5, 9)}"
+    }
+
+    /**
+     * Extrae los 9 dígitos locales (sin +56) en formato "9 1234 5678"
+     * para precargar el campo de edición en los formularios.
+     */
+    fun obtenerNumeroSinPrefijo(telefono: String): String {
+        val soloDigitos = telefono.filter { it.isDigit() }
+        val numeroLocal = when {
+            soloDigitos.length == 11 && soloDigitos.startsWith("56") -> soloDigitos.drop(2)
+            soloDigitos.length == 9 -> soloDigitos
+            else -> return telefono.trim()
+        }
+        return "${numeroLocal[0]} ${numeroLocal.substring(1, 5)} ${numeroLocal.substring(5, 9)}"
     }
 
     /**
